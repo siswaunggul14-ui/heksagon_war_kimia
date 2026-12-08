@@ -1,0 +1,2073 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HEKSAGON WAR KIMIA — Game Strategi Edukasi SMA/MA</title>
+    <!-- Google Fonts: Fredoka untuk judul permainan yang energik & Plus Jakarta Sans untuk keterbacaan soal kimia -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js untuk efek suara edukatif tanpa file audio eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Fredoka', 'sans-serif'],
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* =========================================
+           GAYA KUSTOM & ANIMASI GAME STRATEGI
+           ========================================= */
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at top left, #1e1b4b 0%, #0f172a 55%, #090d16 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-game {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Latar belakang pola heksagon halus */
+        .bg-hex-pattern {
+            background-image: radial-gradient(rgba(99, 102, 241, 0.14) 1.5px, transparent 1.5px);
+            background-size: 28px 28px;
+        }
+
+        /* Animasi mengambang ringan untuk ilustrasi halaman awal */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float {
+            animation: floatSlow 4s ease-in-out infinite;
+        }
+        .animate-float-delay {
+            animation: floatSlow 4.5s ease-in-out 1.2s infinite;
+        }
+
+        /* Gaya Heksagon Interaktif SVG */
+        .hex-group {
+            cursor: pointer;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        .hex-group.selectable:hover {
+            transform: scale(1.07);
+            filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.45));
+        }
+
+        .hex-group.locked {
+            cursor: not-allowed;
+            opacity: 0.72;
+        }
+
+        /* Efek bercahaya untuk wilayah lawan yang DAPAT diserang */
+        @keyframes attackPulse {
+            0%, 100% {
+                filter: drop-shadow(0 0 6px #fbbf24) drop-shadow(0 0 14px rgba(251, 191, 36, 0.75));
+            }
+            50% {
+                filter: drop-shadow(0 0 14px #fde047) drop-shadow(0 0 26px rgba(250, 204, 21, 0.95));
+            }
+        }
+        .hex-attackable {
+            animation: attackPulse 1.5s ease-in-out infinite;
+        }
+
+        /* Animasi saat wilayah baru saja dikuasai */
+        @keyframes capturePop {
+            0% { transform: scale(0.75); filter: brightness(2.2); }
+            55% { transform: scale(1.16); filter: brightness(1.3); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        .hex-captured-anim {
+            animation: capturePop 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Partikel ledakan ramah edukasi saat perebutan wilayah */
+        @keyframes particleFly {
+            0% {
+                transform: translate(0, 0) scale(1) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--tx), var(--ty)) scale(0.2) rotate(var(--rot));
+                opacity: 0;
+            }
+        }
+        .fx-particle {
+            position: absolute;
+            pointer-events: none;
+            border-radius: 9999px;
+            animation: particleFly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            z-index: 40;
+        }
+
+        /* Tombol bergaya game modern dengan efek 3D tekan */
+        .btn-game {
+            transition: all 0.16s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 10px 20px -5px rgba(0, 0, 0, 0.4);
+        }
+        .btn-game:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        /* Kaca modern (Glassmorphism) */
+        .glass-card {
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        /* Scrollbar halus */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.5);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.8);
+        }
+    </style>
+</head>
+<body class="bg-hex-pattern selection:bg-indigo-500 selection:text-white">
+
+    <!-- =========================================================
+         LAYAR 1: HALAMAN AWAL (MENU UTAMA)
+         ========================================================= -->
+    <main id="screen-menu" class="min-h-screen flex flex-col items-center justify-center px-4 py-8 relative">
+        <div class="w-full max-w-5xl mx-auto">
+            <!-- Hero Header -->
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs sm:text-sm font-semibold mb-4 tracking-wide">
+                    <span>⚗️</span> GAME STRATEGI EDUKASI KIMIA SMA/MA
+                </div>
+                <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-indigo-300 to-fuchsia-300 drop-shadow-lg">
+                    HEKSAGON WAR KIMIA
+                </h1>
+                <p class="mt-3 text-slate-300 text-sm sm:text-base max-w-2xl mx-auto">
+                    Kuasai peta heksagon dengan kecerdasan kimiamu! Jawab soal dengan cepat dan tepat, rebut wilayah netral, dan serang markas lawan untuk menjadi penguasa laboratorium.
+                </p>
+            </div>
+
+            <!-- Grid Menu: Ilustrasi Kiri + Pengaturan Tim Kanan -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                
+                <!-- Kolom Ilustrasi Papan Heksagon -->
+                <div class="lg:col-span-5 flex flex-col items-center justify-center">
+                    <div class="relative w-full max-w-sm p-6 glass-card rounded-3xl shadow-2xl flex flex-col items-center">
+                        <!-- SVG Ilustrasi Heksagon Animasi -->
+                        <svg viewBox="0 0 320 260" class="w-full h-auto drop-shadow-xl" aria-label="Ilustrasi Papan Heksagon Kimia">
+                            <defs>
+                                <linearGradient id="gradBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#38bdf8"/>
+                                    <stop offset="100%" stop-color="#2563eb"/>
+                                </linearGradient>
+                                <linearGradient id="gradRed" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fb7185"/>
+                                    <stop offset="100%" stop-color="#dc2626"/>
+                                </linearGradient>
+                                <linearGradient id="gradPurple" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#c084fc"/>
+                                    <stop offset="100%" stop-color="#7c3aed"/>
+                                </linearGradient>
+                                <linearGradient id="gradGray" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#64748b"/>
+                                    <stop offset="100%" stop-color="#334155"/>
+                                </linearGradient>
+                            </defs>
+                            <!-- Cluster Heksagon Dekoratif -->
+                            <g class="animate-float">
+                                <!-- Heksagon Tengah (Ungu - Labu Kimia) -->
+                                <polygon points="160,82 202,106 202,154 160,178 118,154 118,106" fill="url(#gradPurple)" stroke="#e9d5ff" stroke-width="3"/>
+                                <text x="160" y="138" text-anchor="middle" font-size="30">⚗️</text>
+                            </g>
+                            <g class="animate-float-delay">
+                                <!-- Kiri Atas (Biru - Tim 1) -->
+                                <polygon points="116,12 158,36 158,84 116,108 74,84 74,36" fill="url(#gradBlue)" stroke="#bae6fd" stroke-width="2.5"/>
+                                <text x="116" y="64" text-anchor="middle" fill="#fff" font-family="Fredoka" font-weight="700" font-size="20">H₂O</text>
+                                <!-- Kanan Atas (Merah - Tim 2) -->
+                                <polygon points="204,12 246,36 246,84 204,108 162,84 162,36" fill="url(#gradRed)" stroke="#fecdd3" stroke-width="2.5"/>
+                                <text x="204" y="64" text-anchor="middle" fill="#fff" font-family="Fredoka" font-weight="700" font-size="20">NaCl</text>
+                            </g>
+                            <g class="animate-float">
+                                <!-- Kiri Bawah (Abu Netral) -->
+                                <polygon points="116,152 158,176 158,224 116,248 74,224 74,176" fill="url(#gradGray)" stroke="#cbd5e1" stroke-width="2"/>
+                                <text x="116" y="205" text-anchor="middle" fill="#e2e8f0" font-family="Fredoka" font-weight="600" font-size="18">CO₂</text>
+                                <!-- Kanan Bawah (Biru) -->
+                                <polygon points="204,152 246,176 246,224 204,248 162,224 162,176" fill="url(#gradBlue)" stroke="#bae6fd" stroke-width="2.5"/>
+                                <text x="204" y="205" text-anchor="middle" fill="#fff" font-family="Fredoka" font-weight="700" font-size="18">O₂</text>
+                            </g>
+                            <!-- Kiri & Kanan Ujung -->
+                            <g opacity="0.9">
+                                <polygon points="72,82 114,106 114,154 72,178 30,154 30,106" fill="url(#gradRed)" stroke="#fecdd3" stroke-width="2"/>
+                                <text x="72" y="136" text-anchor="middle" fill="#fff" font-family="Fredoka" font-weight="700" font-size="18">Fe</text>
+                                <polygon points="248,82 290,106 290,154 248,178 206,154 206,106" fill="url(#gradGray)" stroke="#94a3b8" stroke-width="2"/>
+                                <text x="248" y="136" text-anchor="middle" fill="#e2e8f0" font-family="Fredoka" font-weight="600" font-size="18">Au</text>
+                            </g>
+                        </svg>
+
+                        <!-- Ringkasan Fitur Mini -->
+                        <div class="grid grid-cols-3 gap-2 w-full mt-4 text-center">
+                            <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-700/60">
+                                <div class="text-cyan-400 font-bold text-lg font-game">19</div>
+                                <div class="text-[11px] text-slate-400">Wilayah Hex</div>
+                            </div>
+                            <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-700/60">
+                                <div class="text-fuchsia-400 font-bold text-lg font-game">55+</div>
+                                <div class="text-[11px] text-slate-400">Bank Soal</div>
+                            </div>
+                            <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-700/60">
+                                <div class="text-amber-400 font-bold text-lg font-game">10</div>
+                                <div class="text-[11px] text-slate-400">Topik Kimia</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kolom Pengaturan Permainan & Tombol Aksi -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-6 sm:p-8 shadow-2xl">
+                    <h2 class="text-2xl font-bold text-white mb-5 flex items-center gap-2">
+                        <span>⚙️</span> Pengaturan Pertempuran
+                    </h2>
+
+                    <!-- Pilihan Jumlah Tim & Timer -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Jumlah Tim</label>
+                            <select id="select-team-count" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="2" selected>2 Tim (Biru vs Merah)</option>
+                                <option value="3">3 Tim (+ Hijau)</option>
+                                <option value="4">4 Tim (+ Ungu)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Waktu Permainan</label>
+                            <select id="select-game-duration" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="300">5 Menit (Cepat)</option>
+                                <option value="600" selected>10 Menit (Standar)</option>
+                                <option value="900">15 Menit (Panjang)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Waktu Jawab/Soal</label>
+                            <select id="select-q-time" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="20">20 Detik</option>
+                                <option value="25" selected>25 Detik</option>
+                                <option value="30">30 Detik</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Kolom Nama Tim (Dinamis) -->
+                    <div class="mb-6">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Nama Tim Peserta</label>
+                        <div id="team-inputs-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <!-- Diisi otomatis oleh JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Tombol Utama -->
+                    <div class="space-y-3">
+                        <button id="btn-start-game" class="btn-game w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white font-game font-bold text-xl tracking-wide flex items-center justify-center gap-2.5">
+                            <span>🚀</span> MULAI BERMAIN
+                        </button>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                            <button id="btn-open-guide" class="btn-game py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 font-semibold text-sm flex items-center justify-center gap-2">
+                                <span>📖</span> PETUNJUK
+                            </button>
+                            <button id="btn-open-leaderboard" class="btn-game py-3 px-4 rounded-xl bg-emerald-700/80 hover:bg-emerald-600 border border-emerald-500/60 text-white font-semibold text-sm flex items-center justify-center gap-2">
+                                <span>🏆</span> PAPAN SKOR
+                            </button>
+                            <button id="btn-open-about" class="btn-game py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 font-semibold text-sm flex items-center justify-center gap-2">
+                                <span>ℹ️</span> TENTANG GAME
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- =========================================================
+         LAYAR 2: ARENA PERMAINAN UTAMA
+         ========================================================= -->
+    <section id="screen-game" class="hidden min-h-screen flex flex-col px-3 sm:px-6 py-4 max-w-7xl mx-auto">
+        <!-- Header Bar Arena -->
+        <header class="glass-card rounded-2xl p-3 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-600 flex items-center justify-center text-xl shadow-lg">
+                    ⬡
+                </div>
+                <div>
+                    <h2 class="font-game font-bold text-lg sm:text-xl leading-tight text-white">HEKSAGON WAR KIMIA</h2>
+                    <p class="text-xs text-slate-400">Ronde <span id="hud-round" class="text-cyan-300 font-bold">1</span> • Wilayah Netral: <span id="hud-neutral-left" class="text-amber-300 font-bold">19</span>/19</p>
+                </div>
+            </div>
+
+            <!-- Timer Global -->
+            <div class="flex items-center gap-2.5 bg-slate-900/90 border border-slate-700 px-4 py-2 rounded-xl">
+                <span class="text-lg">⏱️</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-none">Sisa Waktu</div>
+                    <div id="hud-global-timer" class="font-game font-bold text-xl text-amber-400 leading-tight">10:00</div>
+                </div>
+            </div>
+
+            <!-- Tombol Kontrol Cepat -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <button id="btn-toggle-sound" title="Suara Efek" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-semibold transition">
+                    🔊
+                </button>
+                <button id="btn-history" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                    <span>📜</span> <span class="hidden sm:inline">Riwayat</span>
+                </button>
+                <button id="btn-pause" class="px-3 py-2 rounded-xl bg-amber-600/90 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                    <span>⏸️</span> <span class="hidden sm:inline">Jeda</span>
+                </button>
+                <button id="btn-restart" class="px-3 py-2 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                    <span>🔄</span> <span class="hidden sm:inline">Ulang</span>
+                </button>
+                <button id="btn-back-menu" class="px-3 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+                    <span>🏠</span> <span class="hidden sm:inline">Menu</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Banner Giliran Aktif -->
+        <div id="turn-banner" class="rounded-2xl p-3 sm:p-3.5 mb-4 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-lg transition-all duration-300 border-2">
+            <div class="flex items-center gap-3">
+                <span id="turn-badge-dot" class="w-4 h-4 rounded-full animate-ping"></span>
+                <div class="text-sm sm:text-base font-bold text-white">
+                    GILIRAN SEKARANG: <span id="turn-team-name" class="font-game text-lg sm:text-xl underline decoration-2 underline-offset-4">Tim Biru</span>
+                </div>
+            </div>
+            <div id="turn-instruction" class="text-xs sm:text-sm text-white/90 font-medium text-center sm:text-right">
+                Pilih wilayah netral (abu-abu) atau wilayah lawan yang bercahaya!
+            </div>
+        </div>
+
+        <!-- Konten Utama: Papan Heksagon + Panel Skor -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
+            
+            <!-- Kolom Papan Heksagon (Kiri/Tengah) -->
+            <div class="lg:col-span-8 glass-card rounded-3xl p-4 sm:p-6 relative overflow-hidden shadow-2xl flex flex-col items-center">
+                <!-- Toast Notifikasi Pertempuran -->
+                <div id="battle-toast" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-slate-900/95 border border-indigo-400/60 text-white text-xs sm:text-sm font-bold shadow-2xl whitespace-nowrap">
+                </div>
+
+                <!-- Container Partikel Animasi Perebutan -->
+                <div id="fx-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-20"></div>
+
+                <!-- SVG Papan Heksagon Interaktif (19 Wilayah) -->
+                <div class="w-full max-w-[600px] mx-auto my-2 select-none">
+                    <svg id="hex-board-svg" viewBox="-260 -240 520 480" class="w-full h-auto drop-shadow-2xl">
+                        <!-- Diisi secara dinamis oleh JS -->
+                    </svg>
+                </div>
+
+                <!-- Legenda Papan -->
+                <div class="w-full mt-3 pt-3 border-t border-slate-700/70 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-300">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3.5 h-3.5 rounded-sm bg-slate-500 border border-slate-300 inline-block"></span>
+                        <span>Wilayah Netral (+100)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3.5 h-3.5 rounded-sm bg-amber-400 shadow-[0_0_8px_#fbbf24] inline-block"></span>
+                        <span>Bisa Diserang ⚔️ (+150)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3.5 h-3.5 rounded-sm bg-blue-500 inline-block"></span>
+                        <span>Tim 1</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3.5 h-3.5 rounded-sm bg-red-500 inline-block"></span>
+                        <span>Tim 2</span>
+                    </div>
+                    <div id="legend-extra-teams" class="flex items-center gap-4"></div>
+                </div>
+            </div>
+
+            <!-- Kolom Papan Skor Langsung & Log Aktivitas (Kanan) -->
+            <aside class="lg:col-span-4 space-y-4">
+                <!-- Kartu Skor Tim -->
+                <div class="glass-card rounded-3xl p-4 sm:p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-game font-bold text-lg text-white flex items-center gap-2">
+                            <span>📊</span> Papan Skor Langsung
+                        </h3>
+                        <span class="text-[11px] px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 font-semibold">Live</span>
+                    </div>
+                    <div id="live-scoreboard" class="space-y-3">
+                        <!-- Diisi dinamis oleh JS -->
+                    </div>
+                </div>
+
+                <!-- Aktivitas Terbaru -->
+                <div class="glass-card rounded-3xl p-4 sm:p-5 shadow-xl">
+                    <h3 class="font-game font-bold text-base text-white mb-2.5 flex items-center gap-2">
+                        <span>⚡</span> Log Pertempuran
+                    </h3>
+                    <div id="recent-log" class="space-y-2 max-h-52 overflow-y-auto pr-1 text-xs">
+                        <div class="text-slate-400 italic">Belum ada aksi. Pilih heksagon untuk memulai!</div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         LAYAR 3: HALAMAN HASIL AKHIR
+         ========================================================= -->
+    <section id="screen-result" class="hidden min-h-screen flex items-center justify-center px-4 py-8">
+        <div class="w-full max-w-3xl glass-card rounded-3xl p-6 sm:p-10 shadow-2xl text-center">
+            <div id="result-trophy" class="text-6xl sm:text-7xl mb-3 animate-bounce">🏆</div>
+            <div class="inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">
+                Pertempuran Selesai
+            </div>
+            <h2 id="result-title" class="text-3xl sm:text-5xl font-game font-bold text-white mb-2">
+                TIM BIRU MENANG!
+            </h2>
+            <p id="result-motivation" class="text-slate-300 text-sm sm:text-base max-w-xl mx-auto mb-7">
+                Luar biasa! Penguasaan konsep kimia dan strategi wilayah kalian sangat mengesankan.
+            </p>
+
+            <!-- Statistik Tiap Tim -->
+            <div id="result-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left mb-7">
+                <!-- Diisi dinamis oleh JS -->
+            </div>
+
+            <!-- Tombol Navigasi Akhir -->
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button id="btn-result-play-again" class="btn-game px-6 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-game font-bold text-lg flex items-center gap-2">
+                    <span>🔄</span> MAIN LAGI
+                </button>
+                <button id="btn-result-history" class="btn-game px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-semibold text-sm flex items-center gap-2">
+                    <span>📜</span> LIHAT RIWAYAT SOAL
+                </button>
+                <button id="btn-result-menu" class="btn-game px-5 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-semibold text-sm flex items-center gap-2">
+                    <span>🏠</span> MENU UTAMA
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         MODAL PERTANYAAN KIMIA
+         ========================================================= -->
+    <div id="modal-question" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="w-full max-w-2xl bg-slate-900 border-2 border-indigo-500/50 rounded-3xl p-5 sm:p-7 shadow-2xl my-auto relative">
+            <!-- Header Soal -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="q-target-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-600 text-white">
+                        Merebut Wilayah: H (Hidrogen)
+                    </span>
+                    <span id="q-topic-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-cyan-300 border border-slate-700">
+                        Struktur Atom
+                    </span>
+                    <span id="q-diff-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300">
+                        Mudah
+                    </span>
+                </div>
+                <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700">
+                    <span class="text-sm">⏳</span>
+                    <span id="q-timer-text" class="font-game font-bold text-lg text-amber-400">25s</span>
+                </div>
+            </div>
+
+            <!-- Bar Timer Soal -->
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mb-5">
+                <div id="q-timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-1000 ease-linear" style="width: 100%"></div>
+            </div>
+
+            <!-- Teks Pertanyaan -->
+            <div class="mb-5">
+                <p id="q-text" class="text-lg sm:text-xl font-bold text-white leading-relaxed">
+                    Pertanyaan kimia akan tampil di sini...
+                </p>
+            </div>
+
+            <!-- 4 Pilihan Jawaban -->
+            <div id="q-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <!-- Diisi dinamis -->
+            </div>
+
+            <!-- Panel Umpan Balik Edukatif (Muncul setelah menjawab) -->
+            <div id="q-feedback" class="hidden mt-4 p-4 rounded-2xl border">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                    <h4 id="q-feedback-title" class="font-game font-bold text-lg"></h4>
+                    <span id="q-feedback-points" class="px-3 py-1 rounded-full text-xs font-extrabold"></span>
+                </div>
+                <p id="q-feedback-correct" class="text-xs font-semibold mb-1.5"></p>
+                <div class="text-sm text-slate-200 bg-slate-950/60 p-3 rounded-xl border border-slate-700/70">
+                    <span class="font-bold text-cyan-300">💡 Pembahasan: </span>
+                    <span id="q-feedback-exp"></span>
+                </div>
+                <button id="btn-q-continue" class="btn-game mt-4 w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-game font-bold text-base">
+                    LANJUTKAN PERTEMPURAN →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL PETUNJUK PERMAINAN
+         ========================================================= -->
+    <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-3xl p-6 max-h-[85vh] overflow-y-auto shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-game font-bold text-2xl text-cyan-300">📖 Petunjuk Permainan</h3>
+                <button onclick="closeModal('modal-guide')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+            <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
+                <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700">
+                    <strong class="text-white block mb-1">1. Tujuan Utama</strong>
+                    Kuasai sebanyak mungkin wilayah heksagon dan kumpulkan skor tertinggi dengan menjawab soal kimia SMA/MA secara akurat.
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700">
+                    <strong class="text-white block mb-1">2. Aturan Pergerakan & Serangan ⚔️</strong>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>Tim bermain secara bergantian.</li>
+                        <li>Wilayah <strong>abu-abu (netral)</strong> selalu dapat dipilih untuk dikuasai.</li>
+                        <li>Wilayah <strong>milik lawan</strong> dapat diserang jika <strong>berbatasan langsung</strong> dengan wilayah milik timmu (ditandai efek cahaya emas berkedip).</li>
+                        <li>Jika jawaban benar, wilayah berubah warna menjadi milik timmu. Jika salah, giliran berpindah tanpa menguasai wilayah.</li>
+                    </ul>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700">
+                    <strong class="text-white block mb-1">3. Sistem Skor & Bonus 🎯</strong>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>Menguasai wilayah netral: <span class="text-emerald-400 font-bold">+100 poin</span></li>
+                        <li>Merebut wilayah lawan: <span class="text-amber-400 font-bold">+150 poin</span></li>
+                        <li>Bonus kecepatan menjawab: hingga <span class="text-cyan-400 font-bold">+50 poin</span></li>
+                        <li>Kombo 3 jawaban benar beruntun (Streak 🔥): <span class="text-fuchsia-400 font-bold">+100 poin</span></li>
+                    </ul>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700">
+                    <strong class="text-white block mb-1">4. Akhir Permainan</strong>
+                    Permainan berakhir otomatis saat seluruh 19 wilayah heksagon telah dikuasai atau ketika timer permainan habis.
+                </div>
+            </div>
+            <button onclick="closeModal('modal-guide')" class="btn-game mt-5 w-full py-3 rounded-xl bg-indigo-600 text-white font-bold">Mengerti!</button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL TENTANG GAME
+         ========================================================= -->
+    <div id="modal-about" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-game font-bold text-2xl text-fuchsia-300">ℹ️ Tentang Heksagon War Kimia</h3>
+                <button onclick="closeModal('modal-about')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+            <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
+                <p>
+                    <strong>HEKSAGON WAR KIMIA</strong> adalah media pembelajaran interaktif bergenre <em>Educational Strategy Game</em> yang dirancang khusus untuk siswa SMA/MA agar belajar kimia menjadi kompetitif, kolaboratif, dan menyenangkan.
+                </p>
+                <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700">
+                    <strong class="text-white block mb-1.5">Cakupan 10 Materi Kimia (55 Soal):</strong>
+                    <div class="flex flex-wrap gap-1.5 text-xs">
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Struktur Atom</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Sistem Periodik</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Ikatan Kimia</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Tata Nama Senyawa</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Persamaan Reaksi</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Stoikiometri</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Asam & Basa</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Hidrokarbon</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Termokimia</span>
+                        <span class="px-2 py-1 rounded-lg bg-indigo-500/20 text-indigo-200">Redoks</span>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-400">
+                    Setiap jawaban disertai umpan balik edukatif agar siswa dapat langsung memahami konsep kimia dari setiap percobaan. Data skor tersimpan secara lokal di browser (LocalStorage).
+                </p>
+            </div>
+            <button onclick="closeModal('modal-about')" class="btn-game mt-5 w-full py-3 rounded-xl bg-indigo-600 text-white font-bold">Tutup</button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL PAPAN SKOR (LOCALSTORAGE)
+         ========================================================= -->
+    <div id="modal-leaderboard" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-3xl p-6 max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-game font-bold text-2xl text-amber-300">🏆 Papan Skor & Riwayat</h3>
+                <button onclick="closeModal('modal-leaderboard')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+            <div id="leaderboard-list" class="space-y-2.5 overflow-y-auto flex-1 pr-1 text-sm">
+                <!-- Diisi dari LocalStorage -->
+            </div>
+            <div class="flex gap-2 mt-4 pt-3 border-t border-slate-800">
+                <button id="btn-clear-leaderboard" class="px-4 py-2.5 rounded-xl bg-rose-900/60 hover:bg-rose-800 text-rose-200 text-xs font-semibold">
+                    Hapus Riwayat
+                </button>
+                <button onclick="closeModal('modal-leaderboard')" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL RIWAYAT JAWABAN SESI INI
+         ========================================================= -->
+    <div id="modal-history" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-3xl p-6 max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-game font-bold text-2xl text-cyan-300">📜 Riwayat Jawaban & Pembahasan</h3>
+                <button onclick="closeModal('modal-history')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+            <div id="history-list" class="space-y-3 overflow-y-auto flex-1 pr-1 text-sm">
+                <!-- Diisi dinamis -->
+            </div>
+            <button onclick="closeModal('modal-history')" class="btn-game mt-4 w-full py-3 rounded-xl bg-indigo-600 text-white font-bold">Tutup</button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL JEDA (PAUSE)
+         ========================================================= -->
+    <div id="modal-pause" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border-2 border-amber-500/60 rounded-3xl p-7 text-center shadow-2xl">
+            <div class="text-5xl mb-3">⏸️</div>
+            <h3 class="font-game font-bold text-2xl text-white mb-2">Permainan Dijeda</h3>
+            <p class="text-sm text-slate-400 mb-6">Waktu permainan sementara dihentikan. Siap melanjutkan pertempuran kimia?</p>
+            <div class="space-y-2.5">
+                <button id="btn-resume" class="btn-game w-full py-3.5 rounded-xl bg-emerald-600 text-white font-game font-bold text-lg">
+                    ▶ LANJUTKAN
+                </button>
+                <button id="btn-pause-menu" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm">
+                    🏠 Kembali ke Menu Utama
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL KONFIRMASI KUSTOM (PENGGANTI confirm/alert)
+         ========================================================= -->
+    <div id="modal-confirm" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-6 text-center shadow-2xl">
+            <div class="text-4xl mb-2">⚠️</div>
+            <h3 id="confirm-title" class="font-game font-bold text-xl text-white mb-2">Konfirmasi</h3>
+            <p id="confirm-message" class="text-sm text-slate-300 mb-6">Apakah Anda yakin?</p>
+            <div class="flex gap-3">
+                <button id="btn-confirm-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm">Batal</button>
+                <button id="btn-confirm-ok" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         LOGIKA JAVASCRIPT LENGKAP
+         ========================================================= -->
+    <script>
+        /* =========================================================
+           1. BANK SOAL KIMIA SMA/MA (55 SOAL, 10 TOPIK LENGKAP)
+           ========================================================= */
+        const QUESTION_BANK = [
+            // --- 1. STRUKTUR ATOM (6 Soal) ---
+            {
+                topic: "Struktur Atom", diff: "Mudah",
+                q: "Partikel subatomik yang bermuatan positif dan berada di dalam inti atom adalah...",
+                opts: ["Elektron", "Proton", "Neutron", "Positron"], ans: 1,
+                exp: "Inti atom terdiri dari proton (bermuatan +1) dan neutron (netral), sedangkan elektron (bermuatan -1) mengelilingi inti."
+            },
+            {
+                topic: "Struktur Atom", diff: "Mudah",
+                q: "Suatu atom netral memiliki nomor atom 11 dan nomor massa 23. Jumlah neutron dalam atom tersebut adalah...",
+                opts: ["11", "12", "23", "34"], ans: 1,
+                exp: "Jumlah neutron = Nomor massa - Nomor atom = 23 - 11 = 12."
+            },
+            {
+                topic: "Struktur Atom", diff: "Sedang",
+                q: "Konfigurasi elektron yang tepat untuk atom Natrium (Z = 11) menurut aturan Aufbau adalah...",
+                opts: ["1s² 2s² 2p⁶ 3s¹", "1s² 2s² 2p⁵ 3s²", "1s² 2s² 2p⁶ 3p¹", "1s² 2s² 2p⁶ 3s²"], ans: 0,
+                exp: "Total elektron = 11, sehingga pengisian subkulitnya adalah 1s² 2s² 2p⁶ 3s¹."
+            },
+            {
+                topic: "Struktur Atom", diff: "Sedang",
+                q: "Atom ¹²₆C dan ¹⁴₆C merupakan pasangan yang disebut...",
+                opts: ["Isobar", "Isoton", "Isotop", "Isoelektron"], ans: 2,
+                exp: "Isotop adalah atom-atom unsur yang sama (nomor atom/proton sama = 6), tetapi memiliki nomor massa berbeda."
+            },
+            {
+                topic: "Struktur Atom", diff: "Sulit",
+                q: "Nilai bilangan kuantum azimut (l) untuk elektron yang berada pada subkulit d adalah...",
+                opts: ["0", "1", "2", "3"], ans: 2,
+                exp: "Nilai bilangan kuantum azimut (l): s = 0, p = 1, d = 2, f = 3."
+            },
+            {
+                topic: "Struktur Atom", diff: "Mudah",
+                q: "Ilmuwan yang menemukan inti atom bermuatan positif melalui percobaan hamburan sinar alfa pada lempeng emas tipis adalah...",
+                opts: ["John Dalton", "J.J. Thomson", "Ernest Rutherford", "Niels Bohr"], ans: 2,
+                exp: "Ernest Rutherford membuktikan bahwa sebagian besar volume atom adalah ruang hampa dengan inti kecil bermuatan positif di pusatnya."
+            },
+
+            // --- 2. SISTEM PERIODIK UNSUR (6 Soal) ---
+            {
+                topic: "Sistem Periodik", diff: "Mudah",
+                q: "Apa nama unsur kimia yang memiliki simbol 'S'?",
+                opts: ["Silikon", "Skandium", "Sulfur (Belerang)", "Strontium"], ans: 2,
+                exp: "Simbol 'S' berasal dari nama Latin Sulphur (Sulfur/Belerang) dengan nomor atom 16."
+            },
+            {
+                topic: "Sistem Periodik", diff: "Mudah",
+                q: "Unsur kimia dengan simbol 'Cu' dalam sistem periodik adalah...",
+                opts: ["Kadmium", "Tembaga", "Kromium", "Kalsium"], ans: 1,
+                exp: "Cu berasal dari bahasa Latin 'Cuprum' yang berarti Tembaga."
+            },
+            {
+                topic: "Sistem Periodik", diff: "Mudah",
+                q: "Unsur-unsur pada golongan VIIA (F, Cl, Br, I) dikenal dengan sebutan golongan...",
+                opts: ["Logam Alkali", "Gas Mulia", "Halogen", "Alkali Tanah"], ans: 2,
+                exp: "Golongan VIIA disebut Halogen (pembentuk garam), sedangkan IA = Alkali, IIA = Alkali Tanah, dan VIIIA = Gas Mulia."
+            },
+            {
+                topic: "Sistem Periodik", diff: "Sedang",
+                q: "Dalam satu golongan dari atas ke bawah pada sistem periodik unsur, jari-jari atom cenderung...",
+                opts: ["Semakin besar", "Semakin kecil", "Tetap sama", "Tidak beraturan"], ans: 0,
+                exp: "Dari atas ke bawah dalam satu golongan, jumlah kulit elektron bertambah sehingga jari-jari atom semakin besar."
+            },
+            {
+                topic: "Sistem Periodik", diff: "Sedang",
+                q: "Unsur yang memiliki keelektronegatifan paling tinggi di seluruh sistem periodik adalah...",
+                opts: ["Oksigen (O)", "Klorin (Cl)", "Fluorin (F)", "Helium (He)"], ans: 2,
+                exp: "Fluorin (F) memiliki jari-jari kecil dan 7 elektron valensi sehingga daya tariknya terhadap elektron ikatan paling kuat (4,0 pada skala Pauling)."
+            },
+            {
+                topic: "Sistem Periodik", diff: "Sedang",
+                q: "Unsur X dengan nomor atom 17 terletak pada golongan dan periode...",
+                opts: ["Golongan VA, Periode 3", "Golongan VIIA, Periode 3", "Golongan VIIA, Periode 2", "Golongan IA, Periode 4"], ans: 1,
+                exp: "Konfigurasi elektron Z=17 adalah 2, 8, 7. Terdapat 3 kulit (Periode 3) dan 7 elektron valensi (Golongan VIIA)."
+            },
+
+            // --- 3. IKATAN KIMIA (6 Soal) ---
+            {
+                topic: "Ikatan Kimia", diff: "Mudah",
+                q: "Ikatan kimia yang terbentuk akibat serah terima elektron antara atom logam dan nonlogam disebut...",
+                opts: ["Ikatan kovalen", "Ikatan ion", "Ikatan logam", "Ikatan hidrogen"], ans: 1,
+                exp: "Ikatan ion terbentuk melalui gaya tarik elektrostatis antara kation (logam yang melepas elektron) dan anion (nonlogam yang menerima elektron)."
+            },
+            {
+                topic: "Ikatan Kimia", diff: "Mudah",
+                q: "Senyawa berikut yang seluruh ikatannya merupakan ikatan kovalen adalah...",
+                opts: ["NaCl", "MgO", "H₂O", "KBr"], ans: 2,
+                exp: "H₂O tersusun dari dua unsur nonlogam (Hidrogen dan Oksigen) yang menggunakan pasangan elektron bersama (kovalen)."
+            },
+            {
+                topic: "Ikatan Kimia", diff: "Sedang",
+                q: "Jenis ikatan yang terdapat pada molekul gas Nitrogen (N₂) adalah...",
+                opts: ["Kovalen tunggal", "Kovalen rangkap dua", "Kovalen rangkap tiga", "Ikatan ion"], ans: 2,
+                exp: "Setiap atom N memiliki 5 elektron valensi dan membutuhkan 3 elektron lagi untuk oktet, sehingga terbentuk ikatan rangkap tiga (N≡N)."
+            },
+            {
+                topic: "Ikatan Kimia", diff: "Sedang",
+                q: "Bentuk molekul dari metana (CH₄) menurut teori VSEPR adalah...",
+                opts: ["Linear", "Segitiga datar", "Tetrahedral", "Huruf V (Bengkok)"], ans: 2,
+                exp: "CH₄ memiliki 4 pasangan elektron ikatan (PEI) dan 0 pasangan elektron bebas (PEB), sehingga bentuknya Tetrahedral."
+            },
+            {
+                topic: "Ikatan Kimia", diff: "Sulit",
+                q: "Titik didih air (H₂O) jauh lebih tinggi dibanding H₂S meskipun Mr H₂O lebih kecil. Hal ini disebabkan oleh adanya...",
+                opts: ["Gaya London", "Ikatan hidrogen", "Ikatan ion", "Ikatan kovalen koordinasi"], ans: 1,
+                exp: "Antarmolekul H₂O terbentuk ikatan hidrogen yang kuat karena H terikat pada atom sangat elektronegatif (O)."
+            },
+            {
+                topic: "Ikatan Kimia", diff: "Sedang",
+                q: "Di antara molekul berikut, manakah yang bersifat kovalen nonpolar?",
+                opts: ["HCl", "NH₃", "CO₂", "H₂O"], ans: 2,
+                exp: "CO₂ berbentuk linear dan simetris (O=C=O) sehingga momen dipolnya saling meniadakan (total dipol = 0, nonpolar)."
+            },
+
+            // --- 4. TATA NAMA SENYAWA (5 Soal) ---
+            {
+                topic: "Tata Nama Senyawa", diff: "Mudah",
+                q: "Nama IUPAC yang tepat untuk senyawa N₂O₅ adalah...",
+                opts: ["Nitrogen oksida", "Dinitrogen pentaoksida", "Nitrogen(II) oksida", "Dinitrogen tetraoksida"], ans: 1,
+                exp: "Senyawa kovalen biner menggunakan awalan Yunani: di- (2) untuk N dan penta- (5) untuk O, menjadi Dinitrogen pentaoksida."
+            },
+            {
+                topic: "Tata Nama Senyawa", diff: "Sedang",
+                q: "Nama yang tepat untuk senyawa ion FeCl₃ adalah...",
+                opts: ["Besi klorida", "Besi(II) klorida", "Besi(III) klorida", "Besi triklorida"], ans: 2,
+                exp: "Fe adalah logam transisi dengan lebih dari satu biloks. Karena ada 3 ion Cl⁻, maka biloks Fe = +3, sehingga dinamai Besi(III) klorida."
+            },
+            {
+                topic: "Tata Nama Senyawa", diff: "Mudah",
+                q: "Rumus kimia dari Kalsium hidroksida adalah...",
+                opts: ["CaOH", "Ca(OH)₂", "Ca₂OH", "K(OH)₂"], ans: 1,
+                exp: "Ion kalsium bermuatan Ca²⁺ dan ion hidroksida OH⁻, sehingga rumus netralnya adalah Ca(OH)₂."
+            },
+            {
+                topic: "Tata Nama Senyawa", diff: "Mudah",
+                q: "Senyawa dengan rumus kimia H₂SO₄ dikenal dengan nama...",
+                opts: ["Asam sulfit", "Asam sulfida", "Asam sulfat", "Asam nitrat"], ans: 2,
+                exp: "H₂SO₄ tersusun dari ion H⁺ dan anion sulfat (SO₄²⁻), sehingga dinamakan Asam sulfat."
+            },
+            {
+                topic: "Tata Nama Senyawa", diff: "Sedang",
+                q: "Nama senyawa dengan rumus kimia Na₂CO₃ adalah...",
+                opts: ["Natrium bikarbonat", "Natrium karbonat", "Dinatrium karbida", "Natrium oksalat"], ans: 1,
+                exp: "Na⁺ adalah ion natrium dan CO₃²⁻ adalah ion karbonat, sehingga Na₂CO₃ bernama Natrium karbonat."
+            },
+
+            // --- 5. PERSAMAAN REAKSI KIMIA (5 Soal) ---
+            {
+                topic: "Persamaan Reaksi", diff: "Mudah",
+                q: "Hukum dasar kimia yang menyatakan bahwa 'massa zat sebelum dan sesudah reaksi adalah sama' dikemukakan oleh...",
+                opts: ["Lavoisier", "Proust", "Dalton", "Avogadro"], ans: 0,
+                exp: "Antoine Lavoisier merumuskan Hukum Kekekalan Massa yang menjadi dasar penyetaraan persamaan reaksi kimia."
+            },
+            {
+                topic: "Persamaan Reaksi", diff: "Mudah",
+                q: "Agar reaksi: a H₂ + O₂ → b H₂O setara, maka nilai koefisien a dan b berturut-turut adalah...",
+                opts: ["1 dan 2", "2 dan 2", "2 dan 1", "4 dan 2"], ans: 1,
+                exp: "2 H₂ + O₂ → 2 H₂O memiliki 4 atom H dan 2 atom O di kedua sisi."
+            },
+            {
+                topic: "Persamaan Reaksi", diff: "Sedang",
+                q: "Koefisien reaksi yang tepat untuk menyetarakan: N₂ + a H₂ → b NH₃ adalah...",
+                opts: ["a = 2, b = 2", "a = 3, b = 2", "a = 2, b = 3", "a = 3, b = 1"], ans: 1,
+                exp: "N₂ + 3 H₂ → 2 NH₃ menghasilkan 2 atom N dan 6 atom H di ruas kiri dan kanan."
+            },
+            {
+                topic: "Persamaan Reaksi", diff: "Sedang",
+                q: "Pada pembakaran sempurna metana: CH₄ + a O₂ → CO₂ + b H₂O. Nilai a dan b adalah...",
+                opts: ["a = 1, b = 2", "a = 2, b = 2", "a = 2, b = 1", "a = 3, b = 2"], ans: 1,
+                exp: "CH₄ + 2 O₂ → CO₂ + 2 H₂O. Atom C=1, H=4, O=4 di kedua ruas."
+            },
+            {
+                topic: "Persamaan Reaksi", diff: "Sulit",
+                q: "Jika logam Magnesium direaksikan dengan HCl: Mg + a HCl → MgCl₂ + H₂. Nilai a adalah...",
+                opts: ["1", "2", "3", "4"], ans: 1,
+                exp: "Mg + 2 HCl → MgCl₂ + H₂. Diperlukan 2 molekul HCl untuk menyediakan 2 atom Cl dan 2 atom H."
+            },
+
+            // --- 6. STOIKIOMETRI (6 Soal) ---
+            {
+                topic: "Stoikiometri", diff: "Mudah",
+                q: "Massa molekul relatif (Mr) dari air (H₂O) jika Ar H = 1 dan Ar O = 16 adalah...",
+                opts: ["17", "18", "20", "32"], ans: 1,
+                exp: "Mr H₂O = (2 × Ar H) + (1 × Ar O) = (2 × 1) + 16 = 18."
+            },
+            {
+                topic: "Stoikiometri", diff: "Mudah",
+                q: "Volume 1 mol gas ideal pada keadaan standar (STP, 0°C dan 1 atm) adalah...",
+                opts: ["22,4 liter", "24,0 liter", "11,2 liter", "6,02 liter"], ans: 0,
+                exp: "Pada keadaan standar (STP), setiap 1 mol gas apa pun memiliki volume molar sebesar 22,4 liter."
+            },
+            {
+                topic: "Stoikiometri", diff: "Sedang",
+                q: "Jumlah mol dari 88 gram gas CO₂ (Mr = 44 g/mol) adalah...",
+                opts: ["0,5 mol", "1 mol", "2 mol", "4 mol"], ans: 2,
+                exp: "Mol (n) = massa / Mr = 88 / 44 = 2 mol."
+            },
+            {
+                topic: "Stoikiometri", diff: "Sedang",
+                q: "Berapa volume gas O₂ sebanyak 0,5 mol jika diukur pada keadaan STP?",
+                opts: ["5,6 liter", "11,2 liter", "22,4 liter", "44,8 liter"], ans: 1,
+                exp: "V = n × 22,4 L/mol = 0,5 × 22,4 = 11,2 liter."
+            },
+            {
+                topic: "Stoikiometri", diff: "Sulit",
+                q: "Sebanyak 0,2 mol NaOH dilarutkan dalam air hingga volume larutan tepat 500 mL. Molaritas larutan tersebut adalah...",
+                opts: ["0,1 M", "0,2 M", "0,4 M", "0,5 M"], ans: 2,
+                exp: "Molaritas (M) = n / V(liter) = 0,2 mol / 0,5 L = 0,4 M."
+            },
+            {
+                topic: "Stoikiometri", diff: "Mudah",
+                q: "Jumlah partikel dalam 1 mol zat (Bilangan Avogadro) adalah...",
+                opts: ["6,02 × 10²³", "3,01 × 10²³", "6,02 × 10²²", "1,60 × 10⁻¹⁹"], ans: 0,
+                exp: "1 mol zat apa pun mengandung tepat 6,02 × 10²³ partikel (atom, molekul, atau ion)."
+            },
+
+            // --- 7. LARUTAN ASAM DAN BASA (6 Soal) ---
+            {
+                topic: "Asam & Basa", diff: "Mudah",
+                q: "Larutan yang bersifat asam pada suhu 25°C memiliki nilai pH...",
+                opts: ["Lebih dari 7", "Sama dengan 7", "Kurang dari 7", "Sama dengan 14"], ans: 2,
+                exp: "Pada suhu 25°C: pH < 7 bersifat asam, pH = 7 netral, dan pH > 7 bersifat basa."
+            },
+            {
+                topic: "Asam & Basa", diff: "Mudah",
+                q: "Kertas lakmus merah akan berubah menjadi biru apabila dicelupkan ke dalam larutan...",
+                opts: ["HCl (Asam klorida)", "CH₃COOH (Cuka)", "NaOH (Natrium hidroksida)", "H₂SO₄ (Asam sulfat)"], ans: 2,
+                exp: "Larutan basa seperti NaOH mengubah lakmus merah menjadi biru."
+            },
+            {
+                topic: "Asam & Basa", diff: "Sedang",
+                q: "Nilai pH dari larutan asam kuat HCl 0,01 M adalah...",
+                opts: ["1", "2", "3", "12"], ans: 1,
+                exp: "[H⁺] = 0,01 M = 10⁻² M, maka pH = -log(10⁻²) = 2."
+            },
+            {
+                topic: "Asam & Basa", diff: "Sulit",
+                q: "Nilai pH dari larutan basa kuat NaOH 0,001 M adalah...",
+                opts: ["3", "10", "11", "13"], ans: 2,
+                exp: "[OH⁻] = 10⁻³ M → pOH = 3. Maka pH = 14 - pOH = 14 - 3 = 11."
+            },
+            {
+                topic: "Asam & Basa", diff: "Sedang",
+                q: "Menurut teori asam-basa Brønsted-Lowry, asam adalah spesi yang berperan sebagai...",
+                opts: ["Penerima proton (H⁺)", "Pendonor proton (H⁺)", "Penghasil ion OH⁻", "Pendonor pasangan elektron"], ans: 1,
+                exp: "Brønsted-Lowry mendefinisikan asam sebagai donor proton (H⁺) dan basa sebagai akseptor proton (H⁺)."
+            },
+            {
+                topic: "Asam & Basa", diff: "Mudah",
+                q: "Reaksi antara larutan asam dan larutan basa yang menghasilkan garam dan air disebut reaksi...",
+                opts: ["Oksidasi", "Netralisasi", "Polimerisasi", "Fermentasi"], ans: 1,
+                exp: "Reaksi netralisasi (penggaraman) terjadi saat asam bereaksi dengan basa membentuk garam + H₂O."
+            },
+
+            // --- 8. HIDROKARBON (5 Soal) ---
+            {
+                topic: "Hidrokarbon", diff: "Mudah",
+                q: "Rumus umum deret homolog senyawa Alkana adalah...",
+                opts: ["CₙH₂ₙ", "CₙH₂ₙ₊₂", "CₙH₂ₙ₋₂", "CₙHₙ"], ans: 1,
+                exp: "Alkana (ikatan tunggal) = CₙH₂ₙ₊₂, Alkena (rangkap 2) = CₙH₂ₙ, dan Alkuna (rangkap 3) = CₙH₂ₙ₋₂."
+            },
+            {
+                topic: "Hidrokarbon", diff: "Mudah",
+                q: "Senyawa hidrokarbon dengan rumus molekul C₃H₈ memiliki nama IUPAC...",
+                opts: ["Metana", "Etana", "Propana", "Butana"], ans: 2,
+                exp: "Alkana dengan 3 atom karbon (C₃) bernama Propana."
+            },
+            {
+                topic: "Hidrokarbon", diff: "Sedang",
+                q: "Senyawa C₄H₈ yang memiliki satu ikatan rangkap dua (C=C) termasuk ke dalam golongan...",
+                opts: ["Alkana", "Alkena", "Alkuna", "Aromatik"], ans: 1,
+                exp: "Hidrokarbon tak jenuh dengan ikatan rangkap dua dan rumus CₙH₂ₙ adalah golongan Alkena (Butena)."
+            },
+            {
+                topic: "Hidrokarbon", diff: "Sedang",
+                q: "Reaksi pemutusan ikatan rangkap menjadi ikatan tunggal pada alkena disebut reaksi...",
+                opts: ["Substitusi", "Adisi", "Eliminasi", "Pembakaran"], ans: 1,
+                exp: "Reaksi adisi adalah reaksi penambahan atom/gugus pada ikatan rangkap (tak jenuh) menjadi ikatan tunggal (jenuh)."
+            },
+            {
+                topic: "Hidrokarbon", diff: "Sulit",
+                q: "Jumlah isomer struktur yang dimiliki oleh senyawa Butana (C₄H₁₀) adalah...",
+                opts: ["1", "2", "3", "4"], ans: 1,
+                exp: "C₄H₁₀ memiliki 2 isomer struktur, yaitu n-butana (rantai lurus) dan 2-metilpropana (isobutana)."
+            },
+
+            // --- 9. TERMOKIMIA (5 Soal) ---
+            {
+                topic: "Termokimia", diff: "Mudah",
+                q: "Reaksi kimia yang melepaskan kalor dari sistem ke lingkungan sehingga suhu lingkungan naik disebut...",
+                opts: ["Reaksi endoterm", "Reaksi eksoterm", "Reaksi isoterm", "Reaksi adiabatik"], ans: 1,
+                exp: "Reaksi eksoterm melepaskan kalor ke lingkungan (ΔH bertanda negatif), sehingga wadah reaksi terasa hangat/panas."
+            },
+            {
+                topic: "Termokimia", diff: "Mudah",
+                q: "Tanda perubahan entalpi (ΔH) untuk suatu reaksi endoterm adalah...",
+                opts: ["Positif (+)", "Negatif (-)", "Nol (0)", "Tak hingga"], ans: 0,
+                exp: "Pada reaksi endoterm, sistem menyerap kalor sehingga entalpi produk > reaktan, maka ΔH > 0 (positif)."
+            },
+            {
+                topic: "Termokimia", diff: "Sedang",
+                q: "Hukum yang menyatakan bahwa 'perubahan entalpi suatu reaksi hanya bergantung pada keadaan awal dan akhir, tidak pada jalannya reaksi' adalah...",
+                opts: ["Hukum Hess", "Hukum Boyle", "Hukum Dalton", "Hukum Gay-Lussac"], ans: 0,
+                exp: "Hukum Hess memungkinkan kita menghitung ΔH reaksi total dengan menjumlahkan ΔH tahap-tahap reaksinya."
+            },
+            {
+                topic: "Termokimia", diff: "Sedang",
+                q: "Contoh peristiwa reaksi endoterm dalam kehidupan sehari-hari adalah...",
+                opts: ["Pembakaran kayu", "Es batu yang mencair", "Ledakan petasan", "Respirasi sel"], ans: 1,
+                exp: "Es mencair menyerap kalor dari lingkungan sekitarnya, sehingga termasuk proses endoterm."
+            },
+            {
+                topic: "Termokimia", diff: "Sulit",
+                q: "Jika 100 gram air (c = 4,2 J/g°C) mengalami kenaikan suhu sebesar 10°C, kalor (Q) yang diserap air adalah...",
+                opts: ["420 J", "4.200 J", "42.000 J", "42 J"], ans: 1,
+                exp: "Q = m · c · ΔT = 100 g × 4,2 J/g°C × 10°C = 4.200 Joule (4,2 kJ)."
+            },
+
+            // --- 10. REDOKS (5 Soal) ---
+            {
+                topic: "Redoks", diff: "Mudah",
+                q: "Berdasarkan konsep perpindahan elektron, reaksi oksidasi adalah peristiwa...",
+                opts: ["Penangkapan elektron", "Pelepasan elektron", "Penurunan bilangan oksidasi", "Pelepasan oksigen"], ans: 1,
+                exp: "Oksidasi = pelepasan elektron / kenaikan bilangan oksidasi. Reduksi = penangkapan elektron / penurunan biloks."
+            },
+            {
+                topic: "Redoks", diff: "Mudah",
+                q: "Bilangan oksidasi unsur bebas seperti O₂, Fe, dan Cl₂ adalah...",
+                opts: ["-1", "0", "+1", "+2"], ans: 1,
+                exp: "Sesuai aturan biloks, setiap atom dalam unsur bebas (monoatomik maupun diatomik) memiliki bilangan oksidasi 0."
+            },
+            {
+                topic: "Redoks", diff: "Sedang",
+                q: "Bilangan oksidasi atom Mn dalam senyawa KMnO₄ adalah...",
+                opts: ["+2", "+4", "+6", "+7"], ans: 3,
+                exp: "Biloks K = +1, O = -2. Maka (+1) + Mn + 4(-2) = 0 → Mn - 7 = 0 → Mn = +7."
+            },
+            {
+                topic: "Redoks", diff: "Sedang",
+                q: "Bilangan oksidasi atom S dalam asam sulfat (H₂SO₄) adalah...",
+                opts: ["+2", "+4", "+6", "-2"], ans: 2,
+                exp: "2(+1) + S + 4(-2) = 0 → 2 + S - 8 = 0 → S = +6."
+            },
+            {
+                topic: "Redoks", diff: "Sulit",
+                q: "Dalam reaksi redoks, zat yang mengalami reduksi dan menyebabkan zat lain teroksidasi disebut...",
+                opts: ["Reduktor", "Oksidator", "Katalisator", "Inhibitor"], ans: 1,
+                exp: "Oksidator adalah pengoksidasi zat lain, sedangkan dirinya sendiri mengalami penurunan biloks (reduksi)."
+            }
+        ];
+
+        /* =========================================================
+           2. DATA WILAYAH HEKSAGON (19 WILAYAH UNSUR KIMIA)
+           Menggunakan koordinat aksial (q, r) radius 2
+           ========================================================= */
+        const HEX_ELEMENTS = [
+            { sym: "H", name: "Hidrogen" },  { sym: "He", name: "Helium" },
+            { sym: "Li", name: "Litium" },   { sym: "Be", name: "Berilium" },
+            { sym: "B", name: "Boron" },     { sym: "C", name: "Karbon" },
+            { sym: "N", name: "Nitrogen" },  { sym: "O", name: "Oksigen" },
+            { sym: "F", name: "Fluorin" },   { sym: "Ne", name: "Neon" },
+            { sym: "Na", name: "Natrium" },  { sym: "Mg", name: "Magnesium" },
+            { sym: "Al", name: "Aluminium" },{ sym: "Si", name: "Silikon" },
+            { sym: "P", name: "Fosfor" },    { sym: "S", name: "Sulfur" },
+            { sym: "Cl", name: "Klorin" },   { sym: "Ar", name: "Argon" },
+            { sym: "Fe", name: "Besi" }
+        ];
+
+        const TEAM_THEMES = [
+            {
+                id: 0, defaultName: "Tim Biru",
+                hexFill: "#2563eb", hexLight: "#3b82f6", hexStroke: "#93c5fd",
+                bgClass: "bg-blue-600", borderClass: "border-blue-400", textClass: "text-blue-400",
+                badgeBg: "bg-blue-500/20", bannerGrad: "from-blue-700 to-indigo-700"
+            },
+            {
+                id: 1, defaultName: "Tim Merah",
+                hexFill: "#dc2626", hexLight: "#ef4444", hexStroke: "#fca5a5",
+                bgClass: "bg-red-600", borderClass: "border-red-400", textClass: "text-red-400",
+                badgeBg: "bg-red-500/20", bannerGrad: "from-red-700 to-rose-700"
+            },
+            {
+                id: 2, defaultName: "Tim Hijau",
+                hexFill: "#059669", hexLight: "#10b981", hexStroke: "#6ee7b7",
+                bgClass: "bg-emerald-600", borderClass: "border-emerald-400", textClass: "text-emerald-400",
+                badgeBg: "bg-emerald-500/20", bannerGrad: "from-emerald-700 to-teal-700"
+            },
+            {
+                id: 3, defaultName: "Tim Ungu",
+                hexFill: "#7c3aed", hexLight: "#8b5cf6", hexStroke: "#c4b5fd",
+                bgClass: "bg-violet-600", borderClass: "border-violet-400", textClass: "text-violet-400",
+                badgeBg: "bg-violet-500/20", bannerGrad: "from-violet-700 to-purple-700"
+            }
+        ];
+
+        const STORAGE_KEY_LEADERBOARD = "heksagon_war_kimia_leaderboard_v1";
+
+        /* =========================================================
+           3. SISTEM AUDIO EDUKATIF (TONE.JS)
+           ========================================================= */
+        let soundEnabled = true;
+        let synthPoly = null;
+
+        function initAudio() {
+            try {
+                if (typeof Tone !== 'undefined' && !synthPoly) {
+                    synthPoly = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.3 }
+                    }).toDestination();
+                    synthPoly.volume.value = -8;
+                }
+            } catch (e) {
+                console.warn("Audio init fallback:", e);
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                if (!synthPoly) return;
+
+                const now = Tone.now();
+                if (type === 'click') {
+                    synthPoly.triggerAttackRelease("C5", "32n", now);
+                } else if (type === 'correct') {
+                    synthPoly.triggerAttackRelease(["C5", "E5", "G5"], "16n", now);
+                    synthPoly.triggerAttackRelease("C6", "8n", now + 0.12);
+                } else if (type === 'conquer') {
+                    synthPoly.triggerAttackRelease(["E5", "G#5", "B5"], "16n", now);
+                    synthPoly.triggerAttackRelease(["E6"], "4n", now + 0.14);
+                } else if (type === 'wrong') {
+                    synthPoly.triggerAttackRelease(["E3", "Eb3"], "8n", now);
+                    synthPoly.triggerAttackRelease("C3", "4n", now + 0.15);
+                } else if (type === 'win') {
+                    synthPoly.triggerAttackRelease("C5", "8n", now);
+                    synthPoly.triggerAttackRelease("E5", "8n", now + 0.12);
+                    synthPoly.triggerAttackRelease("G5", "8n", now + 0.24);
+                    synthPoly.triggerAttackRelease(["C6", "E6", "G6"], "2n", now + 0.36);
+                }
+            } catch (e) {
+                // Abaikan error audio jika browser memblokir autoplay
+            }
+        }
+
+        /* =========================================================
+           4. STATE PERMAINAN GLOBAL
+           ========================================================= */
+        let gameState = {
+            teams: [],
+            hexes: [],
+            currentTurn: 0,
+            round: 1,
+            globalTimeLeft: 600,
+            questionTimeLimit: 25,
+            isPaused: false,
+            isGameOver: false,
+            questionDeck: [],
+            activeHexIndex: null,
+            activeQuestion: null,
+            qTimeLeft: 25,
+            qAnswered: false,
+            history: [],
+            globalTimerId: null,
+            qTimerId: null
+        };
+
+        /* =========================================================
+           5. INISIALISASI MENU UTAMA
+           ========================================================= */
+        function renderTeamInputs() {
+            const count = parseInt(document.getElementById('select-team-count').value, 10);
+            const container = document.getElementById('team-inputs-container');
+            container.innerHTML = '';
+
+            for (let i = 0; i < count; i++) {
+                const theme = TEAM_THEMES[i];
+                const div = document.createElement('div');
+                div.className = 'relative';
+                div.innerHTML = `
+                    <div class="flex items-center bg-slate-900/90 border border-slate-700 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500">
+                        <span class="w-3.5 self-stretch ${theme.bgClass}"></span>
+                        <input
+                            type="text"
+                            id="input-team-${i}"
+                            value="${theme.defaultName}"
+                            maxlength="18"
+                            placeholder="Nama Tim ${i + 1}"
+                            class="w-full bg-transparent px-3 py-2.5 text-sm font-semibold text-white focus:outline-none"
+                        />
+                    </div>
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        /* =========================================================
+           6. LOGIKA PAPAN HEKSAGON (KOORDINAT AKSIAL RADIUS 2)
+           ========================================================= */
+        function buildHexGrid() {
+            const hexes = [];
+            const radius = 2;
+            const hexSize = 46; // Jari-jari visual SVG
+            let idx = 0;
+
+            for (let q = -radius; q <= radius; q++) {
+                const r1 = Math.max(-radius, -q - radius);
+                const r2 = Math.min(radius, -q + radius);
+                for (let r = r1; r <= r2; r++) {
+                    // Pointy-top hexagon conversion ke (x, y)
+                    const x = hexSize * Math.sqrt(3) * (q + r / 2);
+                    const y = hexSize * (3 / 2) * r;
+                    const elInfo = HEX_ELEMENTS[idx % HEX_ELEMENTS.length];
+
+                    hexes.push({
+                        id: idx,
+                        q, r, x, y,
+                        sym: elInfo.sym,
+                        name: elInfo.name,
+                        owner: null, // null = netral, 0..3 = id tim
+                        justCaptured: false
+                    });
+                    idx++;
+                }
+            }
+            return hexes;
+        }
+
+        // Mengecek apakah dua heksagon saling berbatasan (jarak aksial == 1)
+        function isAdjacent(h1, h2) {
+            const dq = h1.q - h2.q;
+            const dr = h1.r - h2.r;
+            const ds = (-h1.q - h1.r) - (-h2.q - h2.r);
+            return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2 === 1;
+        }
+
+        // Mengecek apakah wilayah lawan tertentu dapat diserang oleh tim aktif
+        function canAttackHex(hex, teamId) {
+            if (hex.owner === null || hex.owner === teamId) return false;
+            return gameState.hexes.some(other => other.owner === teamId && isAdjacent(hex, other));
+        }
+
+        // Membuat titik poligon SVG pointy-top hexagon
+        function getHexPoints(cx, cy, size) {
+            const pts = [];
+            for (let i = 0; i < 6; i++) {
+                const angleDeg = 60 * i - 30;
+                const angleRad = (Math.PI / 180) * angleDeg;
+                pts.push(`${(cx + size * Math.cos(angleRad)).toFixed(1)},${(cy + size * Math.sin(angleRad)).toFixed(1)}`);
+            }
+            return pts.join(' ');
+        }
+
+        // Merender seluruh papan heksagon interaktif
+        function renderHexBoard() {
+            const svg = document.getElementById('hex-board-svg');
+            svg.innerHTML = '';
+
+            const activeTeam = gameState.currentTurn;
+            const hexVisualSize = 42.5;
+
+            gameState.hexes.forEach((hex, index) => {
+                const isNeutral = hex.owner === null;
+                const isOwn = hex.owner === activeTeam;
+                const attackable = canAttackHex(hex, activeTeam);
+                const clickable = isNeutral || attackable;
+
+                let fillColor = "#475569"; // Abu-abu netral
+                let strokeColor = "#cbd5e1";
+                let strokeWidth = 2.5;
+
+                if (!isNeutral) {
+                    const theme = TEAM_THEMES[hex.owner];
+                    fillColor = theme.hexFill;
+                    strokeColor = attackable ? "#fde047" : theme.hexStroke;
+                    strokeWidth = attackable ? 4 : 2.5;
+                }
+
+                const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                let classes = "hex-group";
+                if (clickable) classes += " selectable";
+                else classes += " locked";
+                if (attackable) classes += " hex-attackable";
+                if (hex.justCaptured) classes += " hex-captured-anim";
+
+                g.setAttribute("class", classes);
+                g.setAttribute("data-index", index);
+
+                // Poligon utama
+                const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+                poly.setAttribute("points", getHexPoints(hex.x, hex.y, hexVisualSize));
+                poly.setAttribute("fill", fillColor);
+                poly.setAttribute("stroke", strokeColor);
+                poly.setAttribute("stroke-width", strokeWidth);
+                g.appendChild(poly);
+
+                // Poligon aksen dalam untuk kedalaman visual
+                const innerPoly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+                innerPoly.setAttribute("points", getHexPoints(hex.x, hex.y, hexVisualSize - 5));
+                innerPoly.setAttribute("fill", "none");
+                innerPoly.setAttribute("stroke", "rgba(255,255,255,0.22)");
+                innerPoly.setAttribute("stroke-width", "1.2");
+                g.appendChild(innerPoly);
+
+                // Simbol Unsur Kimia
+                const textSym = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                textSym.setAttribute("x", hex.x);
+                textSym.setAttribute("y", hex.y + (attackable ? 1 : 4));
+                textSym.setAttribute("text-anchor", "middle");
+                textSym.setAttribute("fill", "#ffffff");
+                textSym.setAttribute("font-family", "Fredoka, sans-serif");
+                textSym.setAttribute("font-weight", "700");
+                textSym.setAttribute("font-size", "17");
+                textSym.textContent = hex.sym;
+                g.appendChild(textSym);
+
+                // Nama kecil unsur atau ikon serang
+                const textSub = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                textSub.setAttribute("x", hex.x);
+                textSub.setAttribute("y", hex.y + 18);
+                textSub.setAttribute("text-anchor", "middle");
+                textSub.setAttribute("fill", attackable ? "#fef08a" : "rgba(255,255,255,0.82)");
+                textSub.setAttribute("font-size", attackable ? "11" : "8.5");
+                textSub.setAttribute("font-weight", "700");
+                textSub.textContent = attackable ? "⚔️ SERANG" : hex.name;
+                g.appendChild(textSub);
+
+                // Event Klik / Tap
+                if (clickable) {
+                    g.addEventListener('click', () => handleHexClick(index));
+                } else if (!isOwn) {
+                    g.addEventListener('click', () => {
+                        showToast("Wilayah lawan hanya bisa diserang jika berbatasan dengan wilayahmu!");
+                    });
+                } else {
+                    g.addEventListener('click', () => {
+                        showToast("Wilayah ini sudah dikuasai oleh timmu!");
+                    });
+                }
+
+                svg.appendChild(g);
+            });
+
+            // Reset flag animasi setelah render
+            gameState.hexes.forEach(h => h.justCaptured = false);
+        }
+
+        /* =========================================================
+           7. MEMULAI & MENGELOLA PERMAINAN
+           ========================================================= */
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function startNewGame() {
+            playSound('click');
+            const teamCount = parseInt(document.getElementById('select-team-count').value, 10);
+            const durationSec = parseInt(document.getElementById('select-game-duration').value, 10);
+            const qTimeLimit = parseInt(document.getElementById('select-q-time').value, 10);
+
+            const teams = [];
+            for (let i = 0; i < teamCount; i++) {
+                const inputEl = document.getElementById(`input-team-${i}`);
+                const rawName = inputEl ? inputEl.value.trim() : '';
+                teams.push({
+                    id: i,
+                    name: rawName || TEAM_THEMES[i].defaultName,
+                    theme: TEAM_THEMES[i],
+                    score: 0,
+                    streak: 0,
+                    correctCount: 0,
+                    totalAnswered: 0
+                });
+            }
+
+            clearAllTimers();
+
+            gameState = {
+                teams,
+                hexes: buildHexGrid(),
+                currentTurn: 0,
+                round: 1,
+                globalTimeLeft: durationSec,
+                questionTimeLimit: qTimeLimit,
+                isPaused: false,
+                isGameOver: false,
+                questionDeck: shuffleArray(QUESTION_BANK),
+                activeHexIndex: null,
+                activeQuestion: null,
+                qTimeLeft: qTimeLimit,
+                qAnswered: false,
+                history: [],
+                globalTimerId: null,
+                qTimerId: null
+            };
+
+            // Update legenda ekstra jika tim > 2
+            const extraLegend = document.getElementById('legend-extra-teams');
+            extraLegend.innerHTML = '';
+            for (let i = 2; i < teamCount; i++) {
+                extraLegend.innerHTML += `
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3.5 h-3.5 rounded-sm ${TEAM_THEMES[i].bgClass} inline-block"></span>
+                        <span>Tim ${i + 1}</span>
+                    </div>
+                `;
+            }
+
+            document.getElementById('recent-log').innerHTML = '<div class="text-slate-400 italic">Pertempuran dimulai! Pilih heksagon pertama.</div>';
+
+            showScreen('screen-game');
+            updateHUD();
+            renderHexBoard();
+            startGlobalTimer();
+        }
+
+        function clearAllTimers() {
+            if (gameState.globalTimerId) clearInterval(gameState.globalTimerId);
+            if (gameState.qTimerId) clearInterval(gameState.qTimerId);
+            gameState.globalTimerId = null;
+            gameState.qTimerId = null;
+        }
+
+        function startGlobalTimer() {
+            if (gameState.globalTimerId) clearInterval(gameState.globalTimerId);
+            gameState.globalTimerId = setInterval(() => {
+                if (gameState.isPaused || gameState.isGameOver) return;
+                gameState.globalTimeLeft--;
+                updateGlobalTimerDisplay();
+
+                if (gameState.globalTimeLeft <= 0) {
+                    endGame("Waktu permainan telah habis!");
+                }
+            }, 1000);
+        }
+
+        function updateGlobalTimerDisplay() {
+            const m = Math.floor(Math.max(0, gameState.globalTimeLeft) / 60);
+            const s = Math.max(0, gameState.globalTimeLeft) % 60;
+            const timerEl = document.getElementById('hud-global-timer');
+            timerEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            if (gameState.globalTimeLeft <= 30) {
+                timerEl.classList.add('text-rose-400', 'animate-pulse');
+            } else {
+                timerEl.classList.remove('text-rose-400', 'animate-pulse');
+            }
+        }
+
+        function getTeamTerritoryCount(teamId) {
+            return gameState.hexes.filter(h => h.owner === teamId).length;
+        }
+
+        function updateHUD() {
+            const activeTeam = gameState.teams[gameState.currentTurn];
+            const neutralLeft = gameState.hexes.filter(h => h.owner === null).length;
+
+            document.getElementById('hud-round').textContent = gameState.round;
+            document.getElementById('hud-neutral-left').textContent = neutralLeft;
+            updateGlobalTimerDisplay();
+
+            // Banner giliran
+            const banner = document.getElementById('turn-banner');
+            banner.className = `rounded-2xl p-3 sm:p-3.5 mb-4 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-lg transition-all duration-300 border-2 bg-gradient-to-r ${activeTeam.theme.bannerGrad} ${activeTeam.theme.borderClass}`;
+            document.getElementById('turn-team-name').textContent = activeTeam.name;
+            document.getElementById('turn-badge-dot').className = `w-3.5 h-3.5 rounded-full bg-white animate-ping`;
+
+            // Cek apakah ada wilayah lawan yang bisa diserang
+            const hasAttackTarget = gameState.hexes.some(h => canAttackHex(h, activeTeam.id));
+            document.getElementById('turn-instruction').textContent = hasAttackTarget
+                ? "Pilih wilayah netral atau serang wilayah lawan yang bercahaya emas ⚔️!"
+                : "Klik salah satu heksagon abu-abu untuk menjawab soal kimia.";
+
+            // Render Papan Skor Langsung
+            const boardEl = document.getElementById('live-scoreboard');
+            boardEl.innerHTML = '';
+
+            gameState.teams.forEach((team, idx) => {
+                const territories = getTeamTerritoryCount(team.id);
+                const isTurn = idx === gameState.currentTurn;
+                const accuracy = team.totalAnswered > 0 ? Math.round((team.correctCount / team.totalAnswered) * 100) : 0;
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border transition-all ${
+                    isTurn
+                        ? `bg-slate-800/95 ${team.theme.borderClass} ring-2 ring-white/25 scale-[1.02]`
+                        : 'bg-slate-900/70 border-slate-700/70'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3.5 h-3.5 rounded-full ${team.theme.bgClass}"></span>
+                            <span class="font-bold text-white text-sm">${team.name}</span>
+                            ${isTurn ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-extrabold">GILIRAN</span>' : ''}
+                        </div>
+                        <div class="font-game font-bold text-xl text-white">${team.score} <span class="text-xs font-normal text-slate-400">pts</span></div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-slate-400">
+                        <span>⬡ Wilayah: <strong class="text-slate-200">${territories}</strong></span>
+                        <span>🎯 Akurasi: <strong class="text-slate-200">${accuracy}%</strong></span>
+                        <span>🔥 Streak: <strong class="${team.streak >= 2 ? 'text-amber-400' : 'text-slate-200'}">${team.streak}</strong></span>
+                    </div>
+                `;
+                boardEl.appendChild(card);
+            });
+        }
+
+        /* =========================================================
+           8. MEKANISME SOAL, TIMER SOAL, & PENILAIAN
+           ========================================================= */
+        function getNextQuestion() {
+            if (gameState.questionDeck.length === 0) {
+                gameState.questionDeck = shuffleArray(QUESTION_BANK);
+            }
+            return gameState.questionDeck.pop();
+        }
+
+        function handleHexClick(hexIndex) {
+            if (gameState.isPaused || gameState.isGameOver) return;
+            playSound('click');
+
+            const hex = gameState.hexes[hexIndex];
+            const activeTeam = gameState.teams[gameState.currentTurn];
+            const isAttack = hex.owner !== null && hex.owner !== activeTeam.id;
+
+            gameState.activeHexIndex = hexIndex;
+            gameState.activeQuestion = getNextQuestion();
+            gameState.qTimeLeft = gameState.questionTimeLimit;
+            gameState.qAnswered = false;
+
+            // Isi Modal Soal
+            const targetBadge = document.getElementById('q-target-badge');
+            if (isAttack) {
+                const defenderName = gameState.teams[hex.owner].name;
+                targetBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-amber-500 text-slate-950";
+                targetBadge.textContent = `⚔️ Menyerang ${defenderName}: ${hex.sym} (${hex.name})`;
+            } else {
+                targetBadge.className = `px-3 py-1 rounded-full text-xs font-bold ${activeTeam.theme.bgClass} text-white`;
+                targetBadge.textContent = `⬡ Merebut Wilayah Netral: ${hex.sym} (${hex.name})`;
+            }
+
+            document.getElementById('q-topic-badge').textContent = gameState.activeQuestion.topic;
+            const diffBadge = document.getElementById('q-diff-badge');
+            diffBadge.textContent = gameState.activeQuestion.diff;
+            if (gameState.activeQuestion.diff === "Mudah") {
+                diffBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300";
+            } else if (gameState.activeQuestion.diff === "Sedang") {
+                diffBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300";
+            } else {
+                diffBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300";
+            }
+
+            document.getElementById('q-text').textContent = gameState.activeQuestion.q;
+
+            // Render 4 Pilihan Jawaban
+            const optsContainer = document.getElementById('q-options');
+            optsContainer.innerHTML = '';
+            const letters = ['A', 'B', 'C', 'D'];
+            gameState.activeQuestion.opts.forEach((optText, i) => {
+                const btn = document.createElement('button');
+                btn.className = "q-opt-btn text-left p-3.5 sm:p-4 rounded-2xl bg-slate-800 hover:bg-indigo-600/30 border-2 border-slate-700 hover:border-indigo-400 text-white font-semibold text-sm sm:text-base transition flex items-start gap-3";
+                btn.innerHTML = `
+                    <span class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-600 flex items-center justify-center font-game font-bold text-indigo-300 shrink-0">${letters[i]}</span>
+                    <span class="pt-0.5">${optText}</span>
+                `;
+                btn.addEventListener('click', () => submitAnswer(i));
+                optsContainer.appendChild(btn);
+            });
+
+            // Reset feedback & timer UI
+            document.getElementById('q-feedback').classList.add('hidden');
+            updateQuestionTimerUI();
+            openModal('modal-question');
+
+            // Jalankan timer soal
+            if (gameState.qTimerId) clearInterval(gameState.qTimerId);
+            gameState.qTimerId = setInterval(() => {
+                if (gameState.isPaused || gameState.qAnswered) return;
+                gameState.qTimeLeft--;
+                updateQuestionTimerUI();
+                if (gameState.qTimeLeft <= 0) {
+                    submitAnswer(-1); // Timeout
+                }
+            }, 1000);
+        }
+
+        function updateQuestionTimerUI() {
+            const pct = Math.max(0, (gameState.qTimeLeft / gameState.questionTimeLimit) * 100);
+            document.getElementById('q-timer-text').textContent = `${gameState.qTimeLeft}s`;
+            document.getElementById('q-timer-bar').style.width = `${pct}%`;
+        }
+
+        function submitAnswer(selectedIndex) {
+            if (gameState.qAnswered) return;
+            gameState.qAnswered = true;
+            if (gameState.qTimerId) clearInterval(gameState.qTimerId);
+
+            const q = gameState.activeQuestion;
+            const hex = gameState.hexes[gameState.activeHexIndex];
+            const team = gameState.teams[gameState.currentTurn];
+            const isAttack = hex.owner !== null && hex.owner !== team.id;
+            const isCorrect = selectedIndex === q.ans;
+            const letters = ['A', 'B', 'C', 'D'];
+
+            team.totalAnswered++;
+
+            // Sorot tombol pilihan
+            const btns = document.querySelectorAll('.q-opt-btn');
+            btns.forEach((btn, idx) => {
+                btn.disabled = true;
+                if (idx === q.ans) {
+                    btn.className = "q-opt-btn text-left p-3.5 sm:p-4 rounded-2xl bg-emerald-600/30 border-2 border-emerald-400 text-white font-bold text-sm sm:text-base flex items-start gap-3";
+                } else if (idx === selectedIndex && !isCorrect) {
+                    btn.className = "q-opt-btn text-left p-3.5 sm:p-4 rounded-2xl bg-rose-600/30 border-2 border-rose-400 text-rose-100 font-semibold text-sm sm:text-base flex items-start gap-3";
+                } else {
+                    btn.className = "q-opt-btn text-left p-3.5 sm:p-4 rounded-2xl bg-slate-800/40 border border-slate-700/50 text-slate-400 text-sm sm:text-base flex items-start gap-3 opacity-60";
+                }
+            });
+
+            let pointsEarned = 0;
+            let bonusDetails = [];
+
+            if (isCorrect) {
+                team.correctCount++;
+                team.streak++;
+
+                // Skor dasar: +100 wilayah netral, +150 merebut wilayah lawan
+                const basePts = isAttack ? 150 : 100;
+                pointsEarned += basePts;
+                bonusDetails.push(isAttack ? `Serang Lawan +150` : `Benar +100`);
+
+                // Bonus kecepatan (maks +50)
+                const speedBonus = Math.round((gameState.qTimeLeft / gameState.questionTimeLimit) * 50);
+                if (speedBonus > 0) {
+                    pointsEarned += speedBonus;
+                    bonusDetails.push(`Cepat +${speedBonus}`);
+                }
+
+                // Bonus 3 jawaban berturut-turut (+100)
+                if (team.streak > 0 && team.streak % 3 === 0) {
+                    pointsEarned += 100;
+                    bonusDetails.push(`Kombo 3x 🔥 +100`);
+                }
+
+                team.score += pointsEarned;
+
+                // Kuasai wilayah heksagon
+                hex.owner = team.id;
+                hex.justCaptured = true;
+
+                playSound(isAttack ? 'conquer' : 'correct');
+            } else {
+                team.streak = 0;
+                playSound('wrong');
+            }
+
+            // Catat riwayat jawaban
+            gameState.history.unshift({
+                round: gameState.round,
+                teamName: team.name,
+                teamTheme: team.theme,
+                hexLabel: `${hex.sym} (${hex.name})`,
+                isAttack,
+                question: q.q,
+                topic: q.topic,
+                correctAnswer: `${letters[q.ans]}. ${q.opts[q.ans]}`,
+                explanation: q.exp,
+                isCorrect,
+                points: pointsEarned
+            });
+
+            // Tampilkan Umpan Balik Edukatif
+            const fbBox = document.getElementById('q-feedback');
+            const fbTitle = document.getElementById('q-feedback-title');
+            const fbPts = document.getElementById('q-feedback-points');
+            const fbCorrect = document.getElementById('q-feedback-correct');
+            const fbExp = document.getElementById('q-feedback-exp');
+
+            fbBox.classList.remove('hidden');
+            if (isCorrect) {
+                fbBox.className = "mt-4 p-4 rounded-2xl border-2 border-emerald-500/70 bg-emerald-950/50";
+                fbTitle.textContent = isAttack ? "⚔️ SERANGAN BERHASIL! WILAYAH DIREBUT!" : "✅ JAWABAN BENAR! WILAYAH DIKUASAI!";
+                fbTitle.className = "font-game font-bold text-lg text-emerald-300";
+                fbPts.textContent = `+${pointsEarned} POIN (${bonusDetails.join(' • ')})`;
+                fbPts.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500 text-slate-950";
+                fbCorrect.textContent = `Kunci Jawaban: ${letters[q.ans]}. ${q.opts[q.ans]}`;
+                fbCorrect.className = "text-xs font-semibold text-emerald-200 mb-2";
+            } else {
+                fbBox.className = "mt-4 p-4 rounded-2xl border-2 border-rose-500/70 bg-rose-950/50";
+                fbTitle.textContent = selectedIndex === -1 ? "⏰ WAKTU HABIS! Wilayah Gagal Dikuasai" : "❌ JAWABAN KURANG TEPAT";
+                fbTitle.className = "font-game font-bold text-lg text-rose-300";
+                fbPts.textContent = "+0 POIN";
+                fbPts.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-rose-500/30 text-rose-200";
+                fbCorrect.textContent = `Jawaban yang benar adalah: ${letters[q.ans]}. ${q.opts[q.ans]}`;
+                fbCorrect.className = "text-xs font-bold text-amber-300 mb-2";
+            }
+            fbExp.textContent = q.exp;
+        }
+
+        // Setelah klik "Lanjutkan Pertempuran" pada modal soal
+        function finishTurnAfterQuestion() {
+            closeModal('modal-question');
+
+            const lastLog = gameState.history[0];
+            if (lastLog) {
+                addRecentLogEntry(lastLog);
+                if (lastLog.isCorrect) {
+                    spawnCaptureParticles(lastLog.teamTheme.hexLight);
+                    showToast(`${lastLog.teamName} menguasai ${lastLog.hexLabel} (+${lastLog.points} pts)!`);
+                } else {
+                    showToast(`${lastLog.teamName} gagal merebut ${lastLog.hexLabel}. Giliran berpindah!`);
+                }
+            }
+
+            // Cek kondisi akhir permainan: semua wilayah sudah dikuasai (0 netral)
+            const neutralLeft = gameState.hexes.filter(h => h.owner === null).length;
+            if (neutralLeft === 0) {
+                renderHexBoard();
+                updateHUD();
+                setTimeout(() => endGame("Seluruh 19 wilayah heksagon telah dikuasai!"), 700);
+                return;
+            }
+
+            // Giliran berikutnya
+            gameState.currentTurn = (gameState.currentTurn + 1) % gameState.teams.length;
+            if (gameState.currentTurn === 0) {
+                gameState.round++;
+            }
+
+            updateHUD();
+            renderHexBoard();
+        }
+
+        function addRecentLogEntry(entry) {
+            const logEl = document.getElementById('recent-log');
+            if (gameState.history.length === 1) logEl.innerHTML = '';
+
+            const item = document.createElement('div');
+            item.className = `p-2.5 rounded-xl border ${entry.isCorrect ? 'bg-emerald-950/30 border-emerald-700/50' : 'bg-rose-950/30 border-rose-700/50'}`;
+            item.innerHTML = `
+                <div class="flex items-center justify-between font-bold mb-0.5">
+                    <span class="${entry.teamTheme.textClass}">${entry.teamName}</span>
+                    <span class="${entry.isCorrect ? 'text-emerald-400' : 'text-rose-400'}">${entry.isCorrect ? '+' + entry.points + ' pts' : 'Gagal'}</span>
+                </div>
+                <div class="text-slate-300 text-[11px]">
+                    ${entry.isAttack ? '⚔️ Serang' : '⬡ Rebut'} <strong>${entry.hexLabel}</strong> (${entry.topic})
+                </div>
+            `;
+            logEl.prepend(item);
+        }
+
+        /* =========================================================
+           9. ANIMASI PARTIKEL RAMAH EDUKASI & TOAST
+           ========================================================= */
+        function spawnCaptureParticles(colorHex) {
+            const layer = document.getElementById('fx-layer');
+            const colors = [colorHex, '#fde047', '#38bdf8', '#f472b6', '#ffffff'];
+            const rect = layer.getBoundingClientRect();
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+
+            for (let i = 0; i < 26; i++) {
+                const p = document.createElement('div');
+                p.className = 'fx-particle';
+                const size = 6 + Math.random() * 9;
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 60 + Math.random() * 140;
+                p.style.width = `${size}px`;
+                p.style.height = `${size}px`;
+                p.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                p.style.left = `${cx}px`;
+                p.style.top = `${cy}px`;
+                p.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+                p.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+                p.style.setProperty('--rot', `${Math.random() * 360}deg`);
+                layer.appendChild(p);
+                setTimeout(() => p.remove(), 900);
+            }
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('battle-toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('hidden'), 2800);
+        }
+
+        /* =========================================================
+           10. HALAMAN HASIL AKHIR & LOCALSTORAGE
+           ========================================================= */
+        function endGame(reasonText) {
+            gameState.isGameOver = true;
+            clearAllTimers();
+            closeModal('modal-question');
+            closeModal('modal-pause');
+            playSound('win');
+
+            // Urutkan tim berdasarkan skor tertinggi, lalu jumlah wilayah
+            const sorted = [...gameState.teams].sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                return getTeamTerritoryCount(b.id) - getTeamTerritoryCount(a.id);
+            });
+
+            const topScore = sorted[0].score;
+            const winners = sorted.filter(t => t.score === topScore);
+            const isDraw = winners.length > 1;
+
+            const trophyEl = document.getElementById('result-trophy');
+            const titleEl = document.getElementById('result-title');
+            const motEl = document.getElementById('result-motivation');
+
+            if (isDraw) {
+                trophyEl.textContent = "🤝";
+                titleEl.textContent = "HASIL SERI!";
+                motEl.textContent = `${reasonText} Pertarungan luar biasa sengit dengan skor imbang ${topScore} poin! Terus asah kemampuan kimia kalian!`;
+            } else {
+                trophyEl.textContent = "🏆";
+                titleEl.textContent = `${winners[0].name.toUpperCase()} MENANG!`;
+                motEl.textContent = `${reasonText} Selamat kepada ${winners[0].name}! Kerja sama tim dan penguasaan konsep kimia kalian sungguh luar biasa.`;
+            }
+
+            // Render Kartu Statistik Hasil Akhir
+            const cardsEl = document.getElementById('result-cards');
+            cardsEl.innerHTML = '';
+
+            sorted.forEach((team, rank) => {
+                const terr = getTeamTerritoryCount(team.id);
+                const acc = team.totalAnswered > 0 ? Math.round((team.correctCount / team.totalAnswered) * 100) : 0;
+                const isWinner = !isDraw && rank === 0;
+
+                const card = document.createElement('div');
+                card.className = `p-5 rounded-2xl border-2 ${isWinner ? 'bg-indigo-950/60 border-amber-400 shadow-lg shadow-amber-500/10' : 'bg-slate-900/80 border-slate-700'}`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-4 h-4 rounded-full ${team.theme.bgClass}"></span>
+                            <h4 class="font-game font-bold text-xl text-white">${team.name}</h4>
+                        </div>
+                        <span class="text-xs px-2.5 py-1 rounded-full font-bold ${isWinner ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">
+                            ${isDraw && team.score === topScore ? 'SERI' : `Peringkat #${rank + 1}`}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                        <div class="bg-slate-950/60 p-2.5 rounded-xl">
+                            <div class="text-slate-400">Total Skor</div>
+                            <div class="font-game font-bold text-xl text-amber-400">${team.score}</div>
+                        </div>
+                        <div class="bg-slate-950/60 p-2.5 rounded-xl">
+                            <div class="text-slate-400">Wilayah Dikuasai</div>
+                            <div class="font-game font-bold text-xl text-cyan-300">${terr} / 19</div>
+                        </div>
+                        <div class="bg-slate-950/60 p-2.5 rounded-xl">
+                            <div class="text-slate-400">Soal Benar</div>
+                            <div class="font-bold text-base text-emerald-400">${team.correctCount} / ${team.totalAnswered}</div>
+                        </div>
+                        <div class="bg-slate-950/60 p-2.5 rounded-xl">
+                            <div class="text-slate-400">Persentase Benar</div>
+                            <div class="font-bold text-base text-fuchsia-300">${acc}%</div>
+                        </div>
+                    </div>
+                `;
+                cardsEl.appendChild(card);
+            });
+
+            // Simpan ke LocalStorage
+            saveMatchToLocalStorage(isDraw ? "SERI" : winners[0].name, topScore, sorted);
+
+            showScreen('screen-result');
+        }
+
+        function saveMatchToLocalStorage(winnerName, topScore, teamsSorted) {
+            try {
+                const existing = JSON.parse(localStorage.getItem(STORAGE_KEY_LEADERBOARD) || '[]');
+                const record = {
+                    date: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                    winner: winnerName,
+                    topScore,
+                    summary: teamsSorted.map(t => `${t.name} (${t.score})`).join(' vs ')
+                };
+                existing.unshift(record);
+                localStorage.setItem(STORAGE_KEY_LEADERBOARD, JSON.stringify(existing.slice(0, 15)));
+            } catch (e) {
+                console.warn("LocalStorage tidak tersedia:", e);
+            }
+        }
+
+        function renderLeaderboardModal() {
+            const listEl = document.getElementById('leaderboard-list');
+            try {
+                const records = JSON.parse(localStorage.getItem(STORAGE_KEY_LEADERBOARD) || '[]');
+                if (records.length === 0) {
+                    listEl.innerHTML = `<div class="text-center py-8 text-slate-400">Belum ada riwayat pertandingan tersimpan. Ayo mainkan game pertama!</div>`;
+                    return;
+                }
+                listEl.innerHTML = records.map((r, i) => `
+                    <div class="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-bold text-white flex items-center gap-2">
+                                <span class="text-amber-400">#${i + 1}</span>
+                                <span>${r.winner === 'SERI' ? '🤝 Hasil Seri' : '🏆 ' + r.winner}</span>
+                            </div>
+                            <div class="text-xs text-slate-300 mt-0.5">${r.summary}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">${r.date}</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="font-game font-bold text-lg text-amber-300">${r.topScore}</div>
+                            <div class="text-[10px] text-slate-400">SKOR TERTINGGI</div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                listEl.innerHTML = `<div class="text-slate-400 text-center py-6">Gagal memuat data lokal.</div>`;
+            }
+        }
+
+        function renderHistoryModal() {
+            const listEl = document.getElementById('history-list');
+            if (gameState.history.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-8 text-slate-400">Belum ada soal yang dijawab pada sesi ini.</div>`;
+                return;
+            }
+            listEl.innerHTML = gameState.history.map(h => `
+                <div class="p-4 rounded-2xl border ${h.isCorrect ? 'bg-emerald-950/30 border-emerald-700/60' : 'bg-rose-950/30 border-rose-700/60'}">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5 text-xs">
+                        <span class="font-bold ${h.teamTheme.textClass}">${h.teamName} • ${h.hexLabel}</span>
+                        <span class="px-2 py-0.5 rounded-full font-bold ${h.isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                            ${h.isCorrect ? `BENAR (+${h.points})` : 'SALAH (0)'}
+                        </span>
+                    </div>
+                    <p class="font-semibold text-white mb-1">${h.question}</p>
+                    <p class="text-xs text-amber-300 mb-1">Kunci: ${h.correctAnswer}</p>
+                    <p class="text-xs text-slate-300">💡 ${h.explanation}</p>
+                </div>
+            `).join('');
+        }
+
+        /* =========================================================
+           11. NAVIGASI LAYAR & MODAL KUSTOM
+           ========================================================= */
+        function showScreen(screenId) {
+            ['screen-menu', 'screen-game', 'screen-result'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        let confirmCallback = null;
+        function showConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            openModal('modal-confirm');
+        }
+
+        /* =========================================================
+           12. EVENT LISTENERS
+           ========================================================= */
+        window.addEventListener('DOMContentLoaded', () => {
+            renderTeamInputs();
+
+            document.getElementById('select-team-count').addEventListener('change', renderTeamInputs);
+            document.getElementById('btn-start-game').addEventListener('click', startNewGame);
+
+            // Modal Menu
+            document.getElementById('btn-open-guide').addEventListener('click', () => { playSound('click'); openModal('modal-guide'); });
+            document.getElementById('btn-open-about').addEventListener('click', () => { playSound('click'); openModal('modal-about'); });
+            document.getElementById('btn-open-leaderboard').addEventListener('click', () => {
+                playSound('click');
+                renderLeaderboardModal();
+                openModal('modal-leaderboard');
+            });
+
+            document.getElementById('btn-clear-leaderboard').addEventListener('click', () => {
+                showConfirmModal("Hapus Papan Skor?", "Seluruh riwayat skor lokal akan dihapus permanen.", () => {
+                    localStorage.removeItem(STORAGE_KEY_LEADERBOARD);
+                    renderLeaderboardModal();
+                });
+            });
+
+            // Kontrol Arena Permainan
+            document.getElementById('btn-toggle-sound').addEventListener('click', (e) => {
+                soundEnabled = !soundEnabled;
+                e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+                if (soundEnabled) playSound('click');
+            });
+
+            document.getElementById('btn-history').addEventListener('click', () => {
+                playSound('click');
+                renderHistoryModal();
+                openModal('modal-history');
+            });
+
+            document.getElementById('btn-pause').addEventListener('click', () => {
+                playSound('click');
+                gameState.isPaused = true;
+                openModal('modal-pause');
+            });
+
+            document.getElementById('btn-resume').addEventListener('click', () => {
+                playSound('click');
+                gameState.isPaused = false;
+                closeModal('modal-pause');
+            });
+
+            document.getElementById('btn-pause-menu').addEventListener('click', () => {
+                closeModal('modal-pause');
+                clearAllTimers();
+                showScreen('screen-menu');
+            });
+
+            document.getElementById('btn-restart').addEventListener('click', () => {
+                showConfirmModal("Ulang Permainan?", "Skor dan penguasaan wilayah saat ini akan direset dari awal.", () => {
+                    startNewGame();
+                });
+            });
+
+            document.getElementById('btn-back-menu').addEventListener('click', () => {
+                showConfirmModal("Kembali ke Menu?", "Progres permainan saat ini tidak akan disimpan.", () => {
+                    clearAllTimers();
+                    showScreen('screen-menu');
+                });
+            });
+
+            // Tombol lanjut setelah menjawab soal
+            document.getElementById('btn-q-continue').addEventListener('click', () => {
+                playSound('click');
+                finishTurnAfterQuestion();
+            });
+
+            // Tombol Halaman Hasil Akhir
+            document.getElementById('btn-result-play-again').addEventListener('click', startNewGame);
+            document.getElementById('btn-result-history').addEventListener('click', () => {
+                renderHistoryModal();
+                openModal('modal-history');
+            });
+            document.getElementById('btn-result-menu').addEventListener('click', () => {
+                showScreen('screen-menu');
+            });
+
+            // Modal Konfirmasi Kustom
+            document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+                closeModal('modal-confirm');
+                confirmCallback = null;
+            });
+            document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+                closeModal('modal-confirm');
+                if (typeof confirmCallback === 'function') confirmCallback();
+                confirmCallback = null;
+            });
+        });
+    </script>
+</body>
+</html>
